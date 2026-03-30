@@ -22,11 +22,19 @@ HEADERS = {
     "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
 }
 
+# 代理配置 - 从环境变量读取，本地不设置则不使用代理
+# Railway 上在 Variables 里设置：PROXY_URL=http://user:pass@host:port
+# 推荐免费代理：https://www.webshare.io（注册免费获得10个住宅代理）
+PROXY_URL = os.environ.get('PROXY_URL', '')
+
 
 def create_session():
     s = cffi_requests.Session()
     s.impersonate = "chrome131"
     s.headers.update(HEADERS)
+    if PROXY_URL:
+        s.proxies = {"http": PROXY_URL, "https": PROXY_URL}
+        print(f"  [代理] 使用代理: {PROXY_URL[:30]}...")
     return s
 
 
