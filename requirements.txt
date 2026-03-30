@@ -1,0 +1,4 @@
+flask
+curl-cffi
+beautifulsoup4
+gunicorn
