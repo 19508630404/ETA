@@ -8,9 +8,12 @@ import json
 import re
 import time
 import os
-from flask import Flask, request, Response, send_from_directory
+import io
+import datetime
+from flask import Flask, request, Response, jsonify
 from curl_cffi import requests as cffi_requests
 from bs4 import BeautifulSoup
+import openpyxl
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 app = Flask(__name__, template_folder=os.path.join(BASE_DIR, 'templates'))
@@ -152,6 +155,70 @@ def index():
     html_path = os.path.join(BASE_DIR, 'templates', 'index.html')
     with open(html_path, encoding='utf-8') as f:
         return f.read()
+
+
+@app.route('/upload', methods=['POST'])
+def upload():
+    """解析上传的 Excel，返回船名列表和原始行数据"""
+    file = request.files.get('file')
+    if not file:
+        return jsonify({'error': '未收到文件'}), 400
+
+    try:
+        wb = openpyxl.load_workbook(io.BytesIO(file.read()))
+        ws = wb.active
+
+        # 找表头行（含 Vessel Name 的行）
+        header_row = None
+        headers = {}
+        for row_idx, row in enumerate(ws.iter_rows(), 1):
+            for cell in row:
+                if str(cell.value or '').strip() == 'Vessel Name':
+                    header_row = row_idx
+                    break
+            if header_row:
+                for cell in ws[header_row]:
+                    if cell.value:
+                        headers[cell.column] = str(cell.value).strip()
+                break
+
+        if not header_row:
+            return {'error': '未找到表头行（需包含 Vessel Name 列）'}, 400
+
+        # 目标列
+        target_cols = ['BL number', 'Batch num', 'Destination', 'Vessel Name',
+                       'ETA', 'Port of Depature', 'Port of discharging',
+                       'STATUS vessel', 'Cargo']
+        key_cols = {col: name for col, name in headers.items() if name in target_cols}
+
+        rows = []
+        for row in ws.iter_rows(min_row=header_row + 2):
+            row_data = {}
+            for c in row:
+                if c.column in key_cols:
+                    val = c.value
+                    if isinstance(val, datetime.datetime):
+                        val = val.strftime('%Y-%m-%d')
+                    elif val is not None:
+                        val = str(val).strip()
+                    row_data[key_cols[c.column]] = val or ''
+            vessel_name = row_data.get('Vessel Name', '').strip()
+            if vessel_name:
+                rows.append(row_data)
+
+        # 去重船名，保留原始行数据
+        seen = set()
+        unique_vessels = []
+        for r in rows:
+            name = r.get('Vessel Name', '').strip().upper()
+            if name and name not in seen:
+                seen.add(name)
+                unique_vessels.append(r.get('Vessel Name', '').strip())
+
+        return {'vessels': unique_vessels, 'rows': rows}
+
+    except Exception as e:
+        return {'error': str(e)}, 500
 
 
 @app.route('/query', methods=['POST'])
