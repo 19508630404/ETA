@@ -1,0 +1,635 @@
+﻿<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vessel Tracker</title>
+<style>
+:root{--bg:#0d1117;--surface:#161b22;--border:#21262d;--accent:#58a6ff;--green:#3fb950;--yellow:#d29922;--red:#f85149;--text:#c9d1d9;--muted:#8b949e;--heading:#f0f6fc;--purple:#bc8cff}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:"Noto Sans SC",sans-serif;min-height:100vh}
+header{padding:28px 48px 20px;border-bottom:1px solid var(--border);background:linear-gradient(135deg,#0d1117 0%,#0d1b2a 100%)}
+header h1{font-family:"IBM Plex Mono",monospace;font-size:20px;font-weight:600;color:var(--heading);letter-spacing:.05em}
+header h1 em{color:var(--accent);font-style:normal}
+header p{font-size:11px;color:var(--muted);margin-top:5px;font-family:"IBM Plex Mono",monospace}
+.panel{max-width:1400px;margin:24px auto;padding:0 24px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px 24px;margin-bottom:18px}
+.card-title{font-family:"IBM Plex Mono",monospace;font-size:10px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;margin-bottom:12px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.upload-zone{border:2px dashed var(--border);border-radius:8px;padding:24px;text-align:center;cursor:pointer;transition:border-color .2s;position:relative}
+.upload-zone:hover,.upload-zone.drag{border-color:var(--accent);background:rgba(88,166,255,.04)}
+.upload-zone input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+#file-status{margin-top:8px;font-family:"IBM Plex Mono",monospace;font-size:11px;color:var(--green);min-height:14px}
+textarea{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--heading);font-family:"IBM Plex Mono",monospace;font-size:12px;padding:12px 14px;resize:vertical;min-height:105px;outline:none;transition:border-color .2s;line-height:1.9}
+textarea:focus{border-color:var(--accent)}
+textarea::placeholder{color:var(--muted)}
+.hint{font-size:11px;color:var(--muted);margin-top:6px;font-family:"IBM Plex Mono",monospace}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.btn{background:var(--accent);color:#0d1117;border:none;border-radius:8px;padding:10px 20px;font-size:13px;font-weight:700;font-family:"IBM Plex Mono",monospace;cursor:pointer;letter-spacing:.04em;transition:opacity .2s}
+.btn:hover{opacity:.85}.btn:disabled{opacity:.35;cursor:not-allowed}
+.btn-secondary{background:#30363d;color:var(--heading)}
+.btn-success{background:var(--green);color:#08150b}
+.save-status{font-size:11px;color:var(--muted);font-family:"IBM Plex Mono",monospace;margin-top:8px;min-height:14px}
+.chart-wrap{display:none}
+.chart-canvas-wrap{margin-top:10px;padding:12px;background:var(--bg);border:1px solid var(--border);border-radius:8px}
+#daily-chart{width:100%;max-width:960px;display:block}
+#prog-wrap{display:none}
+.prog-bg{background:var(--border);border-radius:4px;height:4px;overflow:hidden;margin-top:10px}
+.prog-bar{height:4px;background:var(--accent);width:0%;transition:width .35s;border-radius:4px}
+#log{margin-top:8px;font-family:"IBM Plex Mono",monospace;font-size:11px;color:var(--muted);line-height:1.8;max-height:80px;overflow-y:auto}
+#stats-wrap{display:none;gap:10px;flex-wrap:wrap;margin-bottom:18px}
+.stat{flex:1;min-width:100px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px 16px}
+.stat .val{font-family:"IBM Plex Mono",monospace;font-size:24px;font-weight:600;color:var(--accent);line-height:1}
+.stat .lbl{font-size:11px;color:var(--muted);margin-top:3px}
+#result-wrap{display:none}
+table{width:100%;border-collapse:collapse;font-size:11px}
+thead tr{background:var(--surface);border-bottom:2px solid var(--accent)}
+thead th{padding:9px 10px;text-align:left;font-family:"IBM Plex Mono",monospace;font-size:9px;font-weight:600;color:var(--muted);letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}
+.xl-th{border-left:2px solid rgba(188,140,255,.35)!important;color:var(--purple)!important}
+tbody tr{border-bottom:1px solid var(--border);animation:fadeIn .35s ease both}
+tbody tr:hover{background:rgba(88,166,255,.04)}
+tbody td{padding:8px 10px;vertical-align:top;white-space:nowrap;max-width:240px;overflow:hidden;text-overflow:ellipsis}
+.xl-td{border-left:2px solid rgba(188,140,255,.2);color:var(--purple)}
+.batch-col{min-width:240px;max-width:none;overflow:visible}
+.batch-col .edit-input{min-width:220px}
+.ship-name{font-weight:600;color:var(--heading);font-size:12px}
+.ship-type{font-size:10px;color:var(--muted);font-family:"IBM Plex Mono",monospace}
+.mono{font-family:"IBM Plex Mono",monospace;color:var(--accent)}
+.dest{color:var(--green);font-weight:500}
+.eta-cell{color:var(--yellow);font-family:"IBM Plex Mono",monospace}
+.badge{display:inline-block;border-radius:4px;padding:2px 7px;font-size:9px;font-family:"IBM Plex Mono",monospace;white-space:nowrap}
+.badge-way{background:rgba(63,185,80,.15);color:var(--green);border:1px solid rgba(63,185,80,.3)}
+.badge-moor{background:rgba(210,153,34,.12);color:var(--yellow);border:1px solid rgba(210,153,34,.3)}
+.badge-none{background:rgba(139,148,158,.1);color:var(--muted);border:1px solid rgba(139,148,158,.2)}
+.badge-err{background:rgba(248,81,73,.12);color:var(--red);border:1px solid rgba(248,81,73,.3)}
+.edit-input{width:100%;min-width:88px;background:rgba(13,17,23,.8);border:1px solid var(--border);border-radius:6px;color:var(--heading);font-size:11px;padding:4px 6px;outline:none}
+.edit-input:focus{border-color:var(--accent)}
+@keyframes fadeIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+footer{text-align:center;padding:18px;font-size:11px;color:var(--muted);font-family:"IBM Plex Mono",monospace;border-top:1px solid var(--border);margin-top:8px}
+
+</style>
+</head>
+<body>
+<header>
+  <h1>⚵ VESSEL <em>TRACKER</em></h1>
+  <p>上传 Excel，自动提取船名并匹配实时 AIS 信息</p>
+</header>
+<div class="panel">
+  <div class="row2">
+    <div class="card">
+      <div class="card-title">上传 Excel 文件</div>
+      <div class="upload-zone" id="drop-zone">
+        <input type="file" id="file-input" accept=".xlsx,.xls">
+        <div style="font-size:26px;margin-bottom:6px">📄</div>
+        <div style="font-size:12px;color:var(--muted)">拖放文件到此处，或 <em style="color:var(--accent);font-style:normal">点击上传</em></div>
+        <div style="font-size:10px;color:var(--muted);margin-top:4px;opacity:.7">自动解析 Vessel Name 列，匹配 BL/Batch/ETA 等字段</div>
+      </div>
+      <div id="file-status"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">船名列表</div>
+      <textarea id="ships" placeholder="每行一个船名（上传 Excel 后自动填入）"></textarea>
+      <div class="hint">上传 Excel 后自动提取；也可手动输入</div>
+      <div class="actions">
+        <button class="btn" id="btn" onclick="startQuery()">▶ 开始查询</button>
+        <button class="btn btn-secondary" id="refresh-btn" onclick="refreshStatuses()">↻ 重新更新船状态</button>
+        <button class="btn btn-success" id="save-btn" onclick="saveEdits()">✔ 保存可编辑字段</button>
+        <button class="btn btn-secondary" id="export-btn" onclick="exportExcel()">⬇ 导出当前编辑结果到 Excel</button>
+        <button class="btn btn-secondary" id="chart-btn" onclick="generateResultSnapshot(true)">🖼 生成查询结果图并下载</button>
+      </div>
+      <div class="save-status" id="save-status"></div>
+    </div>
+  </div>
+
+  <div class="card" id="prog-wrap">
+    <div class="card-title" id="prog-title">查询进度</div>
+    <div class="prog-bg"><div class="prog-bar" id="prog-bar"></div></div>
+    <div id="log"></div>
+  </div>
+
+  <div id="stats-wrap">
+    <div class="stat"><div class="val" id="s-total">0</div><div class="lbl">查询船舶</div></div>
+    <div class="stat"><div class="val" id="s-eta">0</div><div class="lbl">有 ETA</div></div>
+    <div class="stat"><div class="val" id="s-dest">0</div><div class="lbl">有目的港</div></div>
+    <div class="stat"><div class="val" id="s-way">0</div><div class="lbl">航行中</div></div>
+    <div class="stat"><div class="val" id="s-xl">0</div><div class="lbl">匹配 Excel</div></div>
+  </div>
+
+  <div class="card chart-wrap" id="chart-wrap">
+    <div class="card-title">查询结果快照（可直接发客户）</div>
+    <div class="chart-canvas-wrap">
+      <canvas id="daily-chart" width="1200" height="675"></canvas>
+    </div>
+    <div class="actions">
+      <button class="btn btn-secondary" onclick="downloadResultSnapshot()">⬇ 下载结果 PNG</button>
+    </div>
+  </div>
+
+  <div class="card" id="result-wrap">
+    <div class="card-title">查询结果 <span style="color:var(--purple);font-size:9px">■ 紫色列来自 Excel，可编辑</span></div>
+    <div style="overflow-x:auto">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th><th class="xl-th batch-col">Batch</th><th>船名</th><th>船型</th><th>旗国</th>
+            <th>AIS状态</th><th>AIS目的港</th><th>AIS ETA</th><th>上一港口</th>
+            <th>上港离港时间(AIS)</th><th class="xl-th">BL Number</th><th class="xl-th">Excel ETA</th><th class="xl-th">出发港</th><th class="xl-th">卸货港</th>
+            <th class="xl-th">货物</th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+<footer>VESSEL TRACKER - 数据来源：VesselFinder</footer>
+
+<script>
+var allResults = [], xlRows = [], savedEdits = {};
+
+function vesselKey(name){ return (name || '').trim().toUpperCase(); }
+function escHtml(v){
+  return String(v == null ? '' : v)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+function setSaveStatus(msg, color){
+  var el = document.getElementById('save-status');
+  el.textContent = msg || '';
+  el.style.color = color || 'var(--muted)';
+}
+
+function loadEdits(){
+  return fetch('/edits')
+    .then(function(r){ return r.json(); })
+    .then(function(data){ savedEdits = (data && data.edits) || {}; })
+    .catch(function(){ savedEdits = {}; });
+}
+
+function saveEdits(){
+  var btn = document.getElementById('save-btn');
+  btn.disabled = true;
+  setSaveStatus('正在保存...', 'var(--yellow)');
+  fetch('/save_edits', {
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({edits: savedEdits})
+  }).then(function(r){ return r.json(); })
+    .then(function(data){
+      if(data.error){
+        setSaveStatus('保存失败: ' + data.error, 'var(--red)');
+      }else{
+        setSaveStatus('已保存 ' + (data.count || 0) + ' 条船只编辑记录', 'var(--green)');
+      }
+    })
+    .catch(function(e){ setSaveStatus('保存失败: ' + e, 'var(--red)'); })
+    .finally(function(){ btn.disabled = false; });
+}
+
+function handleFile(file){
+  if(!file) return;
+  document.getElementById('file-status').textContent = '正在解析: ' + file.name;
+  var fd = new FormData();
+  fd.append('file', file);
+  fetch('/upload',{method:'POST', body:fd})
+    .then(function(r){ return r.json(); })
+    .then(function(data){
+      if(data.error){ document.getElementById('file-status').textContent = 'Error: ' + data.error; return; }
+      xlRows = data.rows || [];
+      document.getElementById('ships').value = (data.vessels || []).join('\n');
+      document.getElementById('file-status').textContent = '已解析 ' + (data.vessels || []).length + ' 艘船';
+      renderRows();
+    })
+    .catch(function(e){ document.getElementById('file-status').textContent = 'Error: ' + e; });
+}
+
+var _fi = document.getElementById('file-input');
+if(_fi) _fi.addEventListener('change',function(){ handleFile(this.files[0]); });
+var _dz = document.getElementById('drop-zone');
+if(_dz){
+  _dz.addEventListener('dragover',function(e){ e.preventDefault(); _dz.classList.add('drag'); });
+  _dz.addEventListener('dragleave',function(){ _dz.classList.remove('drag'); });
+  _dz.addEventListener('drop',function(e){ e.preventDefault(); _dz.classList.remove('drag'); handleFile(e.dataTransfer.files[0]); });
+}
+
+function xlMatch(name){
+  if(!name || !xlRows.length) return null;
+  var n = name.toUpperCase().trim();
+  for(var i=0;i<xlRows.length;i++){
+    var rn = (xlRows[i]['Vessel Name'] || '').toUpperCase().trim();
+    if(rn === n) return xlRows[i];
+  }
+  for(var j=0;j<xlRows.length;j++){
+    var rn2 = (xlRows[j]['Vessel Name'] || '').toUpperCase().trim();
+    if(rn2 && (n.indexOf(rn2)>=0 || rn2.indexOf(n)>=0)) return xlRows[j];
+  }
+  return null;
+}
+
+function badge(s){
+  if(!s || s === '-') return '<span class="badge badge-none">-</span>';
+  var l = s.toLowerCase();
+  if(l.indexOf('way') >= 0) return '<span class="badge badge-way">' + escHtml(s) + '</span>';
+  if(l.indexOf('moor') >= 0) return '<span class="badge badge-moor">' + escHtml(s) + '</span>';
+  return '<span class="badge badge-none">' + escHtml(s) + '</span>';
+}
+
+function getEditValue(vn, field){
+  var key = vesselKey(vn);
+  if(savedEdits[key] && savedEdits[key][field] !== undefined){
+    return savedEdits[key][field];
+  }
+  var xl = xlMatch(vn);
+  return xl ? (xl[field] || '') : '';
+}
+
+function editCell(vn, field){
+  return '<input class="edit-input" data-vn="' + escHtml(vn) + '" data-field="' + escHtml(field) + '" value="' + escHtml(getEditValue(vn, field)) + '" />';
+}
+
+function addRow(r, idx){
+  var tbody = document.getElementById('tbody');
+  var tr = document.createElement('tr');
+  tr.style.animationDelay = (idx * 0.04) + 's';
+
+  var err = r['错误'] || '';
+  var vn = r['船名'] || '';
+  var xl = xlMatch(vn);
+  if(xl){
+    var sc = document.getElementById('s-xl');
+    sc.textContent = parseInt(sc.textContent || '0', 10) + 1;
+  }
+
+  if(err){
+    tr.innerHTML = '<td>' + (idx+1) + '</td><td class="xl-td batch-col">' + editCell(vn, 'Batch num') + '</td><td><b>' + escHtml(vn) + '</b></td><td colspan="12"><span class="badge badge-err">' + escHtml(err) + '</span></td>';
+  }else{
+    tr.innerHTML = '<td class="mono">' + (idx+1) + '</td>'
+      + '<td class="xl-td batch-col">' + editCell(vn, 'Batch num') + '</td>'
+      + '<td><div class="ship-name">' + escHtml(vn) + '</div></td>'
+      + '<td><div class="ship-type">' + escHtml(r['船型'] || '-') + '</div></td>'
+      + '<td>' + escHtml(r['船旗国'] || '-') + '</td>'
+      + '<td>' + badge(r['导航状态']) + '</td>'
+      + '<td class="dest">' + escHtml(r['目的港'] || '-') + '</td>'
+      + '<td class="eta-cell">' + escHtml(r['ETA'] || '-') + '</td>'
+      + '<td>' + escHtml(r['上一港口'] || '-') + '</td>'
+      + '<td class="eta-cell">' + escHtml(r['上港离港时间(AIS)'] || '-') + '</td>'
+      + '<td class="xl-td">' + editCell(vn, 'BL number') + '</td>'
+      + '<td class="xl-td eta-cell">' + editCell(vn, 'ETA') + '</td>'
+      + '<td class="xl-td">' + editCell(vn, 'Port of Depature') + '</td>'
+      + '<td class="xl-td">' + editCell(vn, 'Port of discharging') + '</td>'
+      + '<td class="xl-td">' + editCell(vn, 'Cargo') + '</td>';
+  }
+  tbody.appendChild(tr);
+}
+
+function bindEditInputs(){
+  var inputs = document.querySelectorAll('.edit-input');
+  for(var i=0;i<inputs.length;i++){
+    inputs[i].addEventListener('input', function(){
+      var key = vesselKey(this.dataset.vn);
+      if(!savedEdits[key]) savedEdits[key] = {};
+      savedEdits[key][this.dataset.field] = this.value;
+      setSaveStatus('有未保存修改', 'var(--yellow)');
+    });
+  }
+}
+
+function renderRows(){
+  var tbody = document.getElementById('tbody');
+  tbody.innerHTML = '';
+  document.getElementById('s-xl').textContent = '0';
+  for(var i=0;i<allResults.length;i++) addRow(allResults[i], i);
+  bindEditInputs();
+  updateStats();
+}
+
+function updateStats(){
+  document.getElementById('s-total').textContent = allResults.length;
+  document.getElementById('s-eta').textContent = allResults.filter(function(r){ return !!r['ETA']; }).length;
+  document.getElementById('s-dest').textContent = allResults.filter(function(r){ return !!r['目的港']; }).length;
+  document.getElementById('s-way').textContent = allResults.filter(function(r){ return (r['导航状态'] || '').toLowerCase().indexOf('way') >= 0; }).length;
+}
+
+function readEventStream(resp, onMsg){
+  var reader = resp.body.getReader(), dec = new TextDecoder(), buf = '';
+  return new Promise(function(resolve, reject){
+    function pump(){
+      reader.read().then(function(chunk){
+        if(chunk.done){ resolve(); return; }
+        buf += dec.decode(chunk.value, {stream:true});
+        var parts = buf.split('\n');
+        buf = parts.pop();
+        parts.forEach(function(line){
+          if(line.indexOf('data:') !== 0) return;
+          try{ onMsg(JSON.parse(line.slice(5).trim())); }catch(e){}
+        });
+        pump();
+      }).catch(reject);
+    }
+    pump();
+  });
+}
+
+function setBusy(v){
+  document.getElementById('btn').disabled = v;
+  document.getElementById('refresh-btn').disabled = v;
+  document.getElementById('export-btn').disabled = v;
+  document.getElementById('chart-btn').disabled = v;
+}
+
+function queryShips(names, refreshOnly){
+  document.getElementById('prog-wrap').style.display = 'block';
+  document.getElementById('result-wrap').style.display = 'block';
+  document.getElementById('stats-wrap').style.display = 'flex';
+  if(!refreshOnly){
+    allResults = [];
+    document.getElementById('tbody').innerHTML = '';
+    document.getElementById('log').innerHTML = '';
+    document.getElementById('prog-bar').style.width = '0%';
+  }
+
+  setBusy(true);
+  return fetch('/query', {
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ships:names})
+  }).then(function(resp){
+    var refreshed = [];
+    return readEventStream(resp, function(msg){
+      if(msg.type === 'progress'){
+        document.getElementById('prog-bar').style.width = Math.round(msg.current / msg.total * 100) + '%';
+        document.getElementById('prog-title').textContent = '查询进度  ' + msg.current + ' / ' + msg.total;
+        var logEl = document.getElementById('log');
+        logEl.innerHTML += '[' + msg.current + '/' + msg.total + '] 正在查询: <b>' + escHtml(msg.name) + '</b><br>';
+        logEl.scrollTop = logEl.scrollHeight;
+      }else if(msg.type === 'vessel'){
+        if(refreshOnly){
+          refreshed.push(msg.data);
+        }else{
+          allResults.push(msg.data);
+          addRow(msg.data, allResults.length - 1);
+          bindEditInputs();
+          updateStats();
+        }
+      }else if(msg.type === 'done'){
+        document.getElementById('prog-bar').style.width = '100%';
+        document.getElementById('prog-title').textContent = '查询完成  共 ' + msg.total + ' 艘';
+      }
+    }).then(function(){
+      if(refreshOnly){
+        allResults = refreshed;
+        renderRows();
+      }
+    });
+  }).catch(function(e){
+    alert('Error: ' + e);
+  }).finally(function(){
+    setBusy(false);
+  });
+}
+
+function startQuery(){
+  var names = document.getElementById('ships').value.split('\n').map(function(s){ return s.trim(); }).filter(Boolean);
+  if(!names.length){ alert('请至少输入一个船名'); return; }
+  queryShips(names, false);
+}
+
+function refreshStatuses(){
+  var names = allResults.map(function(r){ return (r['船名'] || '').trim(); }).filter(Boolean);
+  if(!names.length){
+    names = document.getElementById('ships').value.split('\n').map(function(s){ return s.trim(); }).filter(Boolean);
+  }
+  if(!names.length){ alert('没有可更新的船名'); return; }
+  setSaveStatus('正在重新更新船状态...', 'var(--yellow)');
+  queryShips(names, true).then(function(){
+    setSaveStatus('船状态已更新，编辑字段保持不变', 'var(--green)');
+  });
+}
+
+function exportExcel(){
+  if(!allResults.length){
+    alert('没有可导出的数据，请先查询。');
+    return;
+  }
+  var headers = [
+    'Batch num',
+    'Vessel Name', 'Vessel Type',
+    'AIS Status', 'AIS Destination', 'AIS ETA', 'Last Port', '上港离港时间(AIS)',
+    'BL number', 'ETA', 'Port of Depature', 'Port of discharging',
+    'Cargo', 'Error'
+  ];
+  var rows = allResults.map(function(r){
+    var vn = r['船名'] || '';
+    return {
+      'Batch num': getEditValue(vn, 'Batch num'),
+      'Vessel Name': vn,
+      'Vessel Type': r['船型'] || '',
+      'AIS Status': r['导航状态'] || '',
+      'AIS Destination': r['目的港'] || '',
+      'AIS ETA': r['ETA'] || '',
+      'Last Port': r['上一港口'] || '',
+      '上港离港时间(AIS)': r['上港离港时间(AIS)'] || '',
+      'BL number': getEditValue(vn, 'BL number'),
+      'ETA': getEditValue(vn, 'ETA'),
+      'Port of Depature': getEditValue(vn, 'Port of Depature'),
+      'Port of discharging': getEditValue(vn, 'Port of discharging'),
+      'Cargo': getEditValue(vn, 'Cargo'),
+      'Error': r['错误'] || ''
+    };
+  });
+
+  var btn = document.getElementById('export-btn');
+  btn.disabled = true;
+  fetch('/export_excel', {
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({headers: headers, rows: rows})
+  }).then(function(resp){
+    if(!resp.ok) throw new Error('导出失败');
+    return Promise.all([resp.blob(), Promise.resolve(resp.headers.get('content-disposition') || '')]);
+  }).then(function(result){
+    var blob = result[0], cd = result[1];
+    var fileName = 'vessel_export.xlsx';
+    var m = /filename=\"?([^\";]+)\"?/i.exec(cd);
+    if(m && m[1]) fileName = decodeURIComponent(m[1]);
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    setSaveStatus('已导出 Excel: ' + fileName, 'var(--green)');
+  }).catch(function(e){
+    alert(String(e));
+  }).finally(function(){
+    btn.disabled = false;
+  });
+}
+
+function chartDateTag(){
+  var d = new Date();
+  var y = d.getFullYear();
+  var m = String(d.getMonth()+1).padStart(2,'0');
+  var day = String(d.getDate()).padStart(2,'0');
+  return '' + y + m + day;
+}
+
+function normalizeStatusText(s){
+  var t = String(s || '-');
+  if(t.length > 18) return t.slice(0, 16) + '..';
+  return t;
+}
+
+function collectSnapshotRows(){
+  return allResults.map(function(r, idx){
+    var vn = r['船名'] || '';
+    return {
+      no: idx + 1,
+      batch: getEditValue(vn, 'Batch num') || '-',
+      ship: vn || '-',
+      status: normalizeStatusText(r['导航状态'] || '-'),
+      dest: r['目的港'] || '-',
+      aisEta: r['ETA'] || '-',
+      lastPort: r['上一港口'] || '-',
+      atd: r['上港离港时间(AIS)'] || '-',
+      bl: getEditValue(vn, 'BL number') || '-',
+      cargo: getEditValue(vn, 'Cargo') || '-',
+      err: r['错误'] || ''
+    };
+  });
+}
+
+function fitText(ctx, txt, maxPx){
+  var t = String(txt || '-');
+  if(ctx.measureText(t).width <= maxPx) return t;
+  while(t.length > 1 && ctx.measureText(t + '..').width > maxPx) t = t.slice(0, -1);
+  return t + '..';
+}
+
+function buildResultSnapshotCanvas(){
+  var rows = collectSnapshotRows();
+  var c = document.createElement('canvas');
+  c.width = 1800;
+  var rowH = 40, headerH = 44;
+  c.height = Math.max(820, 230 + headerH + rows.length * rowH + 90);
+  var ctx = c.getContext('2d');
+
+  // Background
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0,0,c.width,c.height);
+
+  // Title area
+  var dateText = new Date().toLocaleDateString('zh-CN');
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(0, 0, c.width, 165);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 56px sans-serif';
+  ctx.fillText('Vessel Query Result Snapshot', 70, 82);
+  ctx.font = '28px sans-serif';
+  ctx.fillText('Date: ' + dateText + '   Total: ' + rows.length, 70, 125);
+
+  // Table layout
+  var left = 60, top = 195;
+  var col = [
+    {k:'no', t:'#', w:50},
+    {k:'batch', t:'Batch', w:260},
+    {k:'ship', t:'Ship', w:240},
+    {k:'status', t:'AIS Status', w:170},
+    {k:'dest', t:'AIS Destination', w:230},
+    {k:'aisEta', t:'AIS ETA', w:145},
+    {k:'lastPort', t:'Last Port', w:210},
+    {k:'atd', t:'ATD(AIS)', w:165},
+    {k:'bl', t:'BL Number', w:170},
+    {k:'cargo', t:'Cargo', w:260}
+  ];
+
+  // Header row
+  ctx.fillStyle = '#111827';
+  ctx.fillRect(left, top, 1680, headerH);
+  ctx.fillStyle = '#f9fafb';
+  ctx.font = 'bold 22px sans-serif';
+  var xh = left;
+  for(var i=0;i<col.length;i++){
+    ctx.fillText(col[i].t, xh + 10, top + 29);
+    xh += col[i].w;
+  }
+
+  // Data rows
+  ctx.font = '20px sans-serif';
+  for(var r=0;r<rows.length;r++){
+    var y = top + headerH + r * rowH;
+    ctx.fillStyle = (r % 2 === 0) ? '#f8fafc' : '#eef2ff';
+    ctx.fillRect(left, y, 1680, rowH);
+
+    var row = rows[r];
+    var x = left;
+    for(var cidx=0;cidx<col.length;cidx++){
+      var cfg = col[cidx];
+      var txt = fitText(ctx, row[cfg.k], cfg.w - 20);
+      ctx.fillStyle = '#111827';
+      if(cfg.k === 'status'){
+        var s = String(row[cfg.k] || '').toLowerCase();
+        if(s.indexOf('way') >= 0) ctx.fillStyle = '#15803d';
+        else if(s.indexOf('moor') >= 0) ctx.fillStyle = '#a16207';
+      }
+      ctx.fillText(txt, x + 10, y + 26);
+      x += cfg.w;
+    }
+  }
+
+  // Borders
+  ctx.strokeStyle = '#cbd5e1';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(left, top, 1680, headerH + rows.length * rowH);
+  var vx = left;
+  for(var vi=0;vi<col.length;vi++){
+    vx += col[vi].w;
+    ctx.beginPath();
+    ctx.moveTo(vx, top);
+    ctx.lineTo(vx, top + headerH + rows.length * rowH);
+    ctx.stroke();
+  }
+
+  ctx.fillStyle = '#6b7280';
+  ctx.font = '20px sans-serif';
+  ctx.fillText('Generated by Vessel Tracker', 70, c.height - 30);
+  return c;
+}
+
+function generateResultSnapshot(autoDownload){
+  if(!allResults.length){
+    alert('请先完成查询后再生成结果图。');
+    return;
+  }
+  var source = buildResultSnapshotCanvas();
+  var preview = document.getElementById('daily-chart');
+  var pctx = preview.getContext('2d');
+  pctx.clearRect(0,0,preview.width,preview.height);
+  pctx.drawImage(source, 0, 0, preview.width, preview.height);
+  document.getElementById('chart-wrap').style.display = 'block';
+  setSaveStatus('查询结果图已生成，可下载发给客户', 'var(--green)');
+  if(autoDownload) downloadResultSnapshot();
+}
+
+function downloadResultSnapshot(){
+  var canvas = document.getElementById('daily-chart');
+  if(!canvas) return;
+  var a = document.createElement('a');
+  a.href = canvas.toDataURL('image/png');
+  a.download = 'vessel_result_snapshot_' + chartDateTag() + '.png';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+loadEdits().then(function(){
+  setSaveStatus('已加载历史编辑记录', 'var(--muted)');
+});
+</script>
+</body>
+</html>

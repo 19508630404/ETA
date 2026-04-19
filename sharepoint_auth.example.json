@@ -1,0 +1,11 @@
+﻿{
+  "cookie": "FedAuth=...; rtFa=...",
+  "username": "your_account@company.com",
+  "password": "your_password",
+  "download_url": "https://maxarabia.sharepoint.com/.../download.aspx?...",
+  "proxy": "http://127.0.0.1:7890",
+  "verify_ssl": true,
+  "local_excel_path": "D:/Program Files/数据文件/edge浏览器/CPECC CC1 (3).xlsx",
+  "edge_user_data_dir": "C:/Users/<你用户名>/AppData/Local/Microsoft/Edge/User Data",
+  "edge_profile_directory": "Default"
+}
